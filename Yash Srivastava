@@ -18,3 +18,62 @@ Concepts Used: functions, OOP (Complaint class), file handling (complaints.txt),
 
 Team Note: Other modules (Expense Tracker, Laundry & Mess, Syllabus, Schedule) were built by my teammates.
 
+Code contribution:
+# --------------------------------------------------------------------
+# F3 - HOSTEL MAINTENANCE AND COMPLAINT TRACKER
+# --------------------------------------------------------------------
+
+def raise_complaint():
+    show_header("RAISE HOSTEL COMPLAINT")
+    print("Choose category:")
+    category = select_option(COMPLAINT_CATEGORIES, "Category number: ")
+    desc = ask_text("Describe the problem: ")
+    records = load_records(COMPLAINTS_FILE, Complaint)
+    rec = Complaint(next_id(records), category, desc, today_text(), "Pending")
+    if save_records(COMPLAINTS_FILE, [rec], append=True):
+        print(f"[OK] Complaint raised with ID {rec.record_id}. Status: Pending.")
+
+
+def view_complaints():
+    show_header("COMPLAINT HISTORY")
+    records = load_records(COMPLAINTS_FILE, Complaint)
+    if not records:
+        print("No complaints have been recorded.")
+        return
+    records.sort(key=lambda r: (r.raised_date, r.record_id), reverse=True)
+    print("ID  CATEGORY      DATE        STATUS          DESCRIPTION\n" + "-" * 86)
+    for r in records:
+        print(f"{r.record_id:<3} {r.category:<13} {r.raised_date:<11} {r.status:<15} {r.description[:36]}")
+
+
+def update_complaint():
+    update_status_helper(
+        "UPDATE COMPLAINT STATUS", COMPLAINTS_FILE, Complaint, COMPLAINT_STATUSES,
+        lambda r: f"{r.category}: {r.description}", "complaint"
+    )
+
+
+def delete_complaint():
+    show_header("DELETE COMPLAINT")
+    records = load_records(COMPLAINTS_FILE, Complaint)
+    if not records:
+        print("No complaints found.")
+        return
+    for r in records:
+        print(f"ID {r.record_id} - {r.description} [{r.status}]")
+    chosen_id = ask_choice("Enter complaint ID to delete: ", 1, max(r.record_id for r in records))
+    updated = [r for r in records if r.record_id != chosen_id]
+    if len(updated) == len(records):
+        print("[ERROR] Complaint ID not found.")
+    elif save_records(COMPLAINTS_FILE, updated):
+        print("[OK] Complaint deleted.")
+
+
+def complaint_menu():
+    run_menu(
+        "F3 - HOSTEL MAINTENANCE & COMPLAINTS",
+        ["Raise complaint", "View complaints / history", "Update complaint status", "Delete complaint"],
+        [raise_complaint, view_complaints, update_complaint, delete_complaint]
+    )
+
+
