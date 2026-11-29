@@ -1,0 +1,92 @@
+Student Name: Aastha Tiwari
+Enrollment No.: S26CSEU2009
+Project Title: Hosteller's Diary (team project)
+Assigned Module: F5 - Schedule & Time Management
+
+## My Contribution
+
+I developed the Schedule & Time Management module, which lets hostel students keep track of their tasks, assignments and deadlines in one place. The module offers:
+
+- Add task / assignment: saves the title, deadline and an optional note; the deadline must be a valid date in YYYY-MM-DD format
+- View all tasks: lists every task in order of deadline, along with its notes
+- Priority tag: marks the nearest pending task as NEAREST DEADLINE, DUE TODAY or OVERDUE so the student knows what to do first
+- View today's tasks: shows only the tasks that are due on the current date
+- Update status: marks a task as Completed or Pending and saves the change to the file
+
+## Technical Notes
+
+- Created a `HostelTask` class and stored all tasks permanently in `tasks.txt` using file handling
+- Used validation and exception handling so wrong dates or damaged records don't stop the program
+- Python concepts used: classes and objects, lambda sorting, list comprehensions, f-string formatting and modular functions
+
+
+CODE OF MY MODULE:-
+
+class HostelTask(BaseRecord):
+    field_count = 5
+
+    def __init__(self, record_id, title, deadline, status, description):
+        self.record_id = int(record_id)
+        self.title = title
+        self.deadline = deadline
+        self.status = status
+        self.description = description
+
+    def get_fields(self):
+        return [self.record_id, self.title, self.deadline, self.status, self.description]
+
+
+# --------------------------------------------------------------------
+# F5 - SCHEDULE AND TIME MANAGEMENT
+# --------------------------------------------------------------------
+
+def add_task():
+    show_header("ADD TASK / ASSIGNMENT")
+    title = ask_text("Task / assignment title: ")
+    deadline = ask_date("Deadline (YYYY-MM-DD): ", False)
+    desc = ask_text("Short description (Enter for None): ", True, "None")
+    records = load_records(TASKS_FILE, HostelTask)
+    rec = HostelTask(next_id(records), title, deadline, "Pending", desc)
+    if save_records(TASKS_FILE, [rec], append=True):
+        print(f"[OK] Task added with ID {rec.record_id}.")
+
+
+def display_tasks(records, heading):
+    show_header(heading)
+    if not records:
+        print("No tasks to display.")
+        return
+    records.sort(key=lambda t: (t.deadline, t.record_id))
+    pending = [r for r in records if r.status == "Pending"]
+    nearest_id = min(pending, key=lambda r: (r.deadline, r.record_id)).record_id if pending else None
+    today = today_text()
+
+    print("ID  TASK                         DEADLINE    STATUS       PRIORITY\n" + "-" * 78)
+    for r in records:
+        priority = ""
+        if r.record_id == nearest_id:
+            priority = "OVERDUE - NEAREST" if r.deadline < today else ("DUE TODAY - NEAREST" if r.deadline == today else "NEAREST DEADLINE")
+        print(f"{r.record_id:<3} {r.title[:27]:<28} {r.deadline:<11} {r.status:<12} {priority}")
+        if r.description and r.description != "None":
+            print(f"    Note: {r.description}")
+
+
+def view_all_tasks():
+    display_tasks(load_records(TASKS_FILE, HostelTask), "ALL TASKS - SORTED BY DEADLINE")
+
+
+def view_today_tasks():
+    records = [r for r in load_records(TASKS_FILE, HostelTask) if r.deadline == today_text()]
+    display_tasks(records, f"TODAY'S TASKS - {today_text()}")
+
+
+def update_task_status():
+    update_status_helper("UPDATE TASK STATUS", TASKS_FILE, HostelTask, TASK_STATUSES, lambda r: r.title, "task")
+
+
+def schedule_menu():
+    run_menu(
+        "F5 - SCHEDULE & TIME MANAGEMENT",
+        ["Add task / assignment", "View all tasks (sorted by deadline)", "View today's tasks", "Mark task completed / pending"],
+        [add_task, view_all_tasks, view_today_tasks, update_task_status]
+    )
