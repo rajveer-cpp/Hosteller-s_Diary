@@ -1,0 +1,20 @@
+TEAM CONTRIBUTION:
+
+Name: Yash Srivastava
+Enrollment No.: S26CSEU2080
+University: Bennett University (B.Tech CSE, 1st Year)
+Project: Hosteller's Diary (Python, team project)
+
+My Contribution:
+I developed the Hostel Maintenance & Complaint Tracker module.
+
+- raise_complaint(): register a complaint with category and description (auto ID, date, status "Pending")
+- view_complaints(): show complaint history in a table, newest first
+- update_complaint(): change status to Pending / In Progress / Resolved
+- delete_complaint(): remove a complaint by ID
+- complaint_menu(): sub-menu that connects everything to the main menu
+
+Concepts Used: functions, OOP (Complaint class), file handling (complaints.txt), input validation, lambda, sorting
+
+Team Note: Other modules (Expense Tracker, Laundry & Mess, Syllabus, Schedule) were built by my teammates.
+
