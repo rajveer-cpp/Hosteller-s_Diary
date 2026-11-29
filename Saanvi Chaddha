@@ -1,0 +1,123 @@
+Worked on the Syllabus and Exam Preparation part of Hosteller's Diary. I designed and developed the Syllabus and Exam Preparation module which helps students have a clear study plan, so to know what to study, when and how much is left before an exam. It includes:
+
+Add subject topics: Break every subject into its units and topics, so the whole syllabus lives in one organized place instead of a PDF or scattered notebook pages.
+Add exam dates: Enter the date for each exam.
+Add notes: Attach quick notes to any topic, in one spot.
+Mark topics complete: Tick off topics as you finish them, giving a clear satisfying record of what's done and what's still pending.
+Subject-wise progress: See the completion percentage for each subject, so you can quickly spot which subjects need more attention.
+Overall progress: Get a single combined progress figure across all subjects, showing how prepared you are overall.
+Upcoming exams list: View all upcoming exams in order of date, so you can prioritize what to study first and never miss a deadline.
+
+# --------------------------------------------------------------------
+# SOURCE CODE - F4:SYLLABUS AND EXAM PREPARATION
+# --------------------------------------------------------------------
+
+def add_topic():
+    show_header("ADD SUBJECT / TOPIC")
+    subject = ask_text("Subject name: ")
+    topic = ask_text("Topic name: ")
+    exam_date = ask_date("Exam date (YYYY-MM-DD): ", False)
+    notes = ask_text("Short note / reference (Enter for None): ", True, "None")
+    records = load_records(TOPICS_FILE, StudyTopic)
+    record = StudyTopic(next_id(records), subject, topic, exam_date, "Remaining", notes)
+    if append_record(TOPICS_FILE, record):
+        print("[OK] Topic added with ID {}.".format(record.record_id))
+
+
+def view_topics():
+    show_header("SYLLABUS TOPICS")
+    records = load_records(TOPICS_FILE, StudyTopic)
+    if not records:
+        print("No topics added yet.")
+        return
+    records.sort(key=lambda item: (item.exam_date, item.subject, item.topic))
+    print("ID  SUBJECT             TOPIC                    EXAM DATE   STATUS")
+    print("-" * 80)
+    for item in records:
+        print("{:<3} {:<20} {:<25} {:<11} {}".format(
+            item.record_id, item.subject[:19], item.topic[:24], item.exam_date, item.status
+        ))
+        if item.notes and item.notes != "None":
+            print("    Note: {}".format(item.notes))
+
+
+def update_topic_status():
+    show_header("UPDATE TOPIC STATUS")
+    records = load_records(TOPICS_FILE, StudyTopic)
+    if not records:
+        print("No study topics found.")
+        return
+    for item in records:
+        print("ID {} - {} / {} [{}]".format(item.record_id, item.subject, item.topic, item.status))
+    chosen_id = ask_choice("Enter topic ID: ", 1, max(item.record_id for item in records))
+    selected = None
+    for item in records:
+        if item.record_id == chosen_id:
+            selected = item
+            break
+    if selected is None:
+        print("[ERROR] Topic ID not found.")
+        return
+    print("1. Remaining\n2. Completed")
+    selected.status = TOPIC_STATUSES[ask_choice("New status: ", 1, 2) - 1]
+    if rewrite_records(TOPICS_FILE, records):
+        print("[OK] Topic marked as", selected.status)
+
+
+def syllabus_progress():
+    show_header("SYLLABUS PROGRESS")
+    records = load_records(TOPICS_FILE, StudyTopic)
+    if not records:
+        print("Add topics to calculate your preparation progress.")
+        return
+    grouped = {}
+    for item in records:
+        if item.subject not in grouped:
+            grouped[item.subject] = {"total": 0, "completed": 0}
+        grouped[item.subject]["total"] += 1
+        if item.status == "Completed":
+            grouped[item.subject]["completed"] += 1
+    all_total = 0
+    all_completed = 0
+    print("Subject".ljust(24), "Completed / Total".ljust(20), "Progress")
+    print("-" * 58)
+    for subject, counts in grouped.items():
+        percent = counts["completed"] / counts["total"] * 100
+        all_total += counts["total"]
+        all_completed += counts["completed"]
+        print(subject.ljust(24), "{}/{}".format(counts["completed"], counts["total"]).ljust(20), "{:.1f}%".format(percent))
+    overall = all_completed / all_total * 100
+    print("-" * 58)
+    print("OVERALL: {}/{} topics completed ({:.1f}%)".format(all_completed, all_total, overall))
+
+
+def upcoming_exams():
+    show_header("UPCOMING EXAMS")
+    records = load_records(TOPICS_FILE, StudyTopic)
+    today = today_text()
+    exams = [item for item in records if item.exam_date >= today]
+    exams.sort(key=lambda item: item.exam_date)
+    if not exams:
+        print("No upcoming exams found. Add an exam date with a topic.")
+        return
+    shown = set()
+    for item in exams:
+        key = (item.subject, item.exam_date)
+        if key not in shown:
+            print("{} - {}".format(item.exam_date, item.subject))
+            shown.add(key)
+
+
+def syllabus_menu():
+    options = [
+        "Add subject / topic", "View all topics", "Mark topic completed / remaining",
+        "Show progress percentage", "View upcoming exams", "Back to main menu"
+    ]
+    actions = [add_topic, view_topics, update_topic_status, syllabus_progress, upcoming_exams]
+    while True:
+        show_header("F4 - SYLLABUS & EXAM PREPARATION")
+        show_options(options)
+        choice = ask_choice("Enter choice: ", 1, len(options))
+        if choice == len(options):
+            return
+        actions[choice - 1]()
