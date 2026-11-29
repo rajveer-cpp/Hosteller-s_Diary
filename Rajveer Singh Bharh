@@ -1,0 +1,71 @@
+Worked on the Laundry and Mess Management part of Hosteller's Diary. I developed features that help students keep track of their laundry, check its status, view the daily mess menu, mark their meals and share food feedback. The main idea was to make everyday hostel tasks a little easier to manage.
+here is the code what i have written!!!
+# --------------------------------------------------------------------
+# F2 - LAUNDRY AND MESS MANAGER
+# --------------------------------------------------------------------
+
+def add_laundry():
+    show_header("ADD LAUNDRY ITEM")
+    item = ask_text("Clothes / laundry item: ")
+    records = load_records(LAUNDRY_FILE, LaundryItem)
+    rec = LaundryItem(next_id(records), item, today_text(), "Submitted")
+    if save_records(LAUNDRY_FILE, [rec], append=True):
+        print(f"[OK] Laundry item added with ID {rec.record_id} and status Submitted.")
+
+
+def list_laundry(only_pending=False):
+    records = load_records(LAUNDRY_FILE, LaundryItem)
+    if only_pending:
+        records = [r for r in records if r.status != "Ready/Collected"]
+    show_header("PENDING LAUNDRY" if only_pending else "ALL LAUNDRY ITEMS")
+    if not records:
+        print("No laundry items to display.")
+        return
+    print("ID  ITEM                         DATE        STATUS\n" + "-" * 67)
+    for r in records:
+        print(f"{r.record_id:<3} {r.item[:27]:<28} {r.added_date:<11} {r.status}")
+
+
+def update_laundry_status():
+    update_status_helper("UPDATE LAUNDRY STATUS", LAUNDRY_FILE, LaundryItem, LAUNDRY_STATUSES, lambda r: r.item, "item")
+
+
+def view_today_menu():
+    day_name = date.today().strftime("%A")
+    show_header(f"TODAY'S MESS MENU - {day_name.upper()}")
+    for meal in MEAL_NAMES:
+        print(f"{meal}: {WEEKLY_MENU[day_name][meal]}")
+    print("\nNote: This is a sample weekly menu and can be edited in the code.")
+
+
+def mark_meal():
+    show_header("MARK MEAL / FOOD FEEDBACK")
+    print("Choose meal:")
+    meal = select_option(MEAL_NAMES, "Meal number: ")
+    pref = ask_text("Food preference (Enter for None): ", True, "None")
+    fb = ask_text("Feedback (Enter for No feedback): ", True, "No feedback")
+    records = load_records(MEALS_FILE, MealEntry)
+    rec = MealEntry(next_id(records), today_text(), meal, pref, fb)
+    if save_records(MEALS_FILE, [rec], append=True):
+        print(f"[OK] {meal} marked for {today_text()}.")
+
+
+def view_meal_log():
+    show_header("MEAL HISTORY")
+    records = load_records(MEALS_FILE, MealEntry)
+    if not records:
+        print("No meals have been marked yet.")
+        return
+    records.sort(key=lambda r: (r.meal_date, r.record_id), reverse=True)
+    for r in records:
+        print(f"{r.meal_date} | {r.meal} | Preference: {r.preference} | Feedback: {r.feedback}")
+
+
+def laundry_mess_menu():
+    run_menu(
+        "F2 - LAUNDRY & MESS MANAGER",
+        ["Add laundry item", "View all laundry", "View pending laundry", "Update laundry status",
+         "View today's mess menu", "Mark meal / add feedback", "View meal history"],
+        [add_laundry, lambda: list_laundry(False), lambda: list_laundry(True),
+         update_laundry_status, view_today_menu, mark_meal, view_meal_log]
+    )
