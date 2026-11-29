@@ -1,0 +1,20 @@
+Name: Tanmay Yaduvanshi
+Enrollment Number: S26CSEU2078
+Project: Hosteller's Diary (team project)
+My Module: F1 - Expense Tracker
+
+## What I Built
+
+I designed and developed the Expense Tracker module, which helps hostel students manage their pocket money and spending. It includes:
+
+- Add income / expense: records amount, category (9 categories), date and description
+- View balance and transaction history: shows total income, expenses, current balance and all past records
+- Category-wise report: shows spending and percentage share for each category
+- Monthly spending limit: set a budget and get automatic warnings at 75% and alerts at 100% usage
+- Financial summary: one-screen overview with the top spending category and budget utilization
+
+## Technical Highlights
+
+- Built a `Transaction` class and used file handling (`transactions.txt`, `budget.txt`) for persistent storage
+- Added input validation and exception handling so invalid input or damaged files don't crash the program
+- Used Python concepts: OOP, dictionaries, list comprehensions and modular functions
