@@ -19,9 +19,9 @@ def add_topic():
     exam_date = ask_date("Exam date (YYYY-MM-DD): ", False)
     notes = ask_text("Short note / reference (Enter for None): ", True, "None")
     records = load_records(TOPICS_FILE, StudyTopic)
-    record = StudyTopic(next_id(records), subject, topic, exam_date, "Remaining", notes)
-    if append_record(TOPICS_FILE, record):
-        print("[OK] Topic added with ID {}.".format(record.record_id))
+    rec = StudyTopic(next_id(records), subject, topic, exam_date, "Remaining", notes)
+    if save_records(TOPICS_FILE, [rec], append=True):
+        print(f"[OK] Topic added with ID {rec.record_id}.")
 
 
 def view_topics():
@@ -30,38 +30,19 @@ def view_topics():
     if not records:
         print("No topics added yet.")
         return
-    records.sort(key=lambda item: (item.exam_date, item.subject, item.topic))
-    print("ID  SUBJECT             TOPIC                    EXAM DATE   STATUS")
-    print("-" * 80)
-    for item in records:
-        print("{:<3} {:<20} {:<25} {:<11} {}".format(
-            item.record_id, item.subject[:19], item.topic[:24], item.exam_date, item.status
-        ))
-        if item.notes and item.notes != "None":
-            print("    Note: {}".format(item.notes))
+    records.sort(key=lambda r: (r.exam_date, r.subject, r.topic))
+    print("ID  SUBJECT             TOPIC                    EXAM DATE   STATUS\n" + "-" * 80)
+    for r in records:
+        print(f"{r.record_id:<3} {r.subject[:19]:<20} {r.topic[:24]:<25} {r.exam_date:<11} {r.status}")
+        if r.notes and r.notes != "None":
+            print(f"    Note: {r.notes}")
 
 
 def update_topic_status():
-    show_header("UPDATE TOPIC STATUS")
-    records = load_records(TOPICS_FILE, StudyTopic)
-    if not records:
-        print("No study topics found.")
-        return
-    for item in records:
-        print("ID {} - {} / {} [{}]".format(item.record_id, item.subject, item.topic, item.status))
-    chosen_id = ask_choice("Enter topic ID: ", 1, max(item.record_id for item in records))
-    selected = None
-    for item in records:
-        if item.record_id == chosen_id:
-            selected = item
-            break
-    if selected is None:
-        print("[ERROR] Topic ID not found.")
-        return
-    print("1. Remaining\n2. Completed")
-    selected.status = TOPIC_STATUSES[ask_choice("New status: ", 1, 2) - 1]
-    if rewrite_records(TOPICS_FILE, records):
-        print("[OK] Topic marked as", selected.status)
+    update_status_helper(
+        "UPDATE TOPIC STATUS", TOPICS_FILE, StudyTopic, TOPIC_STATUSES,
+        lambda r: f"{r.subject} / {r.topic}", "topic"
+    )
 
 
 def syllabus_progress():
@@ -71,53 +52,34 @@ def syllabus_progress():
         print("Add topics to calculate your preparation progress.")
         return
     grouped = {}
-    for item in records:
-        if item.subject not in grouped:
-            grouped[item.subject] = {"total": 0, "completed": 0}
-        grouped[item.subject]["total"] += 1
-        if item.status == "Completed":
-            grouped[item.subject]["completed"] += 1
-    all_total = 0
-    all_completed = 0
-    print("Subject".ljust(24), "Completed / Total".ljust(20), "Progress")
-    print("-" * 58)
-    for subject, counts in grouped.items():
-        percent = counts["completed"] / counts["total"] * 100
-        all_total += counts["total"]
-        all_completed += counts["completed"]
-        print(subject.ljust(24), "{}/{}".format(counts["completed"], counts["total"]).ljust(20), "{:.1f}%".format(percent))
-    overall = all_completed / all_total * 100
-    print("-" * 58)
-    print("OVERALL: {}/{} topics completed ({:.1f}%)".format(all_completed, all_total, overall))
+    for r in records:
+        stats = grouped.setdefault(r.subject, [0, 0])  # [completed, total]
+        stats[1] += 1
+        if r.status == "Completed":
+            stats[0] += 1
+
+    print(f"{'Subject':<24} {'Completed / Total':<20} Progress\n" + "-" * 58)
+    for subject, (comp, tot) in grouped.items():
+        print(f"{subject:<24} {f'{comp}/{tot}':<20} {comp / tot * 100:.1f}%")
+    all_comp = sum(v[0] for v in grouped.values())
+    print("-" * 58 + f"\nOVERALL: {all_comp}/{len(records)} topics completed ({all_comp / len(records) * 100:.1f}%)")
 
 
 def upcoming_exams():
     show_header("UPCOMING EXAMS")
-    records = load_records(TOPICS_FILE, StudyTopic)
     today = today_text()
-    exams = [item for item in records if item.exam_date >= today]
-    exams.sort(key=lambda item: item.exam_date)
+    exams = sorted({(r.exam_date, r.subject) for r in load_records(TOPICS_FILE, StudyTopic) if r.exam_date >= today})
     if not exams:
         print("No upcoming exams found. Add an exam date with a topic.")
         return
-    shown = set()
-    for item in exams:
-        key = (item.subject, item.exam_date)
-        if key not in shown:
-            print("{} - {}".format(item.exam_date, item.subject))
-            shown.add(key)
+    for exam_date, subject in exams:
+        print(f"{exam_date} - {subject}")
 
 
 def syllabus_menu():
-    options = [
-        "Add subject / topic", "View all topics", "Mark topic completed / remaining",
-        "Show progress percentage", "View upcoming exams", "Back to main menu"
-    ]
-    actions = [add_topic, view_topics, update_topic_status, syllabus_progress, upcoming_exams]
-    while True:
-        show_header("F4 - SYLLABUS & EXAM PREPARATION")
-        show_options(options)
-        choice = ask_choice("Enter choice: ", 1, len(options))
-        if choice == len(options):
-            return
-        actions[choice - 1]()
+    run_menu(
+        "F4 - SYLLABUS & EXAM PREPARATION",
+        ["Add subject / topic", "View all topics", "Mark topic completed / remaining",
+         "Show progress percentage", "View upcoming exams"],
+        [add_topic, view_topics, update_topic_status, syllabus_progress, upcoming_exams]
+    )
