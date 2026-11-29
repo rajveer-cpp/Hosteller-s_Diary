@@ -18,3 +18,298 @@ I designed and developed the Expense Tracker module, which helps hostel students
 - Built a `Transaction` class and used file handling (`transactions.txt`, `budget.txt`) for persistent storage
 - Added input validation and exception handling so invalid input or damaged files don't crash the program
 - Used Python concepts: OOP, dictionaries, list comprehensions and modular functions
+
+
+SOURCE CODE:-
+
+# --------------------------------------------------------------------
+# F1 - EXPENSE TRACKER
+# --------------------------------------------------------------------
+
+def add_income():
+    show_header("ADD INCOME / POCKET MONEY")
+    amount = ask_amount("Income amount (Rs.): ")
+    rec_date = ask_date("Date received (YYYY-MM-DD, Enter for today): ")
+    desc = ask_text("Description (Enter for Pocket Money): ", True, "Pocket Money")
+    records = load_records(TRANSACTIONS_FILE, Transaction)
+    rec = Transaction(next_id(records), "income", amount, "Income", rec_date, desc)
+    if save_records(TRANSACTIONS_FILE, [rec], append=True):
+        print(f"[OK] Income saved with ID {rec.record_id}.")
+
+
+def add_expense():
+    show_header("ADD EXPENSE")
+    amount = ask_amount("Expense amount (Rs.): ")
+    print("\nChoose a category:")
+    category = select_option(EXPENSE_CATEGORIES, "Category number: ")
+    rec_date = ask_date("Expense date (YYYY-MM-DD, Enter for today): ")
+    desc = ask_text("Description (optional): ", True, "-")
+    records = load_records(TRANSACTIONS_FILE, Transaction)
+    rec = Transaction(next_id(records), "expense", amount, category, rec_date, desc)
+    if save_records(TRANSACTIONS_FILE, [rec], append=True):
+        print(f"[OK] Expense saved under {category} with ID {rec.record_id}.")
+        check_spending_limit(False)
+
+
+def view_balance():
+    show_header("CURRENT BALANCE")
+    records = load_records(TRANSACTIONS_FILE, Transaction)
+    income, expenses = total_amount(records, "income"), total_amount(records, "expense")
+    balance = income - expenses
+    print(f"Total income    : {money(income)}\nTotal expenses  : {money(expenses)}\nCurrent balance : {money(balance)}")
+    if balance < 0:
+        print("[WARNING] Recorded expenses are greater than recorded income.")
+
+
+def view_transactions():
+    show_header("TRANSACTION HISTORY")
+    records = load_records(TRANSACTIONS_FILE, Transaction)
+    if not records:
+        print("No transactions found. Add income or an expense first.")
+        return
+    records.sort(key=lambda r: (r.record_date, r.record_id), reverse=True)
+    print("ID  TYPE       AMOUNT          CATEGORY             DATE        DESCRIPTION\n" + "-" * 86)
+    for r in records:
+        print(f"{r.record_id:<3} {r.kind.capitalize():<10} {money(r.amount):<15} {r.category:<20} {r.record_date:<11} {r.description[:24]}")
+    print("-" * 86 + f"\nTotal records: {len(records)}")
+
+
+def category_wise_expenses():
+    show_header("CATEGORY-WISE EXPENSES")
+    records = load_records(TRANSACTIONS_FILE, Transaction)
+    totals = {}
+    for r in records:
+        if r.kind == "expense":
+            totals[r.category] = totals.get(r.category, 0) + r.amount
+    if not totals:
+        print("No expenses recorded yet.")
+        return
+    grand_total = sum(totals.values())
+    print(f"{'Category':<22} {'Amount':>15} {'Share':>10}\n" + "-" * 50)
+    for cat in EXPENSE_CATEGORIES:
+        if cat in totals:
+            print(f"{cat:<22} {money(totals[cat]):>15} {totals[cat] / grand_total * 100:>9.1f}%")
+    print("-" * 50 + f"\n{'TOTAL':<22} {money(grand_total):>15} {'100.0%':>10}")
+
+
+def load_budget():
+    try:
+        with open(BUDGET_FILE, "r", encoding="utf-8") as f:
+            limit = float(f.read().strip())
+            return limit if limit > 0 else None
+    except FileNotFoundError:
+        return None
+    except (ValueError, OSError):
+        print("[WARNING] The budget file is invalid. Set the limit again.")
+        return None
+
+
+def set_monthly_limit():
+    show_header("SET MONTHLY SPENDING LIMIT")
+    limit = ask_amount("Enter monthly spending limit (Rs.): ")
+    try:
+        with open(BUDGET_FILE, "w", encoding="utf-8") as f:
+            f.write(f"{limit}\n")
+        print(f"[OK] Monthly spending limit saved: {money(limit)}")
+    except OSError:
+        print("[ERROR] Could not save the monthly limit.")
+
+
+def check_spending_limit(show_header_first=True):
+    if show_header_first:
+        show_header("SPENDING LIMIT STATUS")
+    limit = load_budget()
+    if limit is None:
+        print("No monthly limit has been set. Use option 6 to set one.")
+        return
+    month = today_text()[:7]
+    spent = total_amount(load_records(TRANSACTIONS_FILE, Transaction), "expense", month)
+    pct = spent / limit * 100
+    print(f"Month           : {month}\nMonthly limit   : {money(limit)}\nSpent this month: {money(spent)}")
+    print(f"Remaining       : {money(max(0, limit - spent))}\nBudget used     : {pct:.1f}%")
+    if pct >= 100:
+        print("[ALERT] Monthly spending limit reached or crossed!")
+    elif pct >= 75:
+        print("[WARNING] You are close to your monthly spending limit.")
+    else:
+        print("[OK] You are within your monthly spending limit.")
+
+
+def financial_summary():
+    show_header("FINANCIAL SUMMARY")
+    records = load_records(TRANSACTIONS_FILE, Transaction)
+    month = today_text()[:7]
+    income, expenses = total_amount(records, "income"), total_amount(records, "expense")
+    month_total = total_amount(records, "expense", month)
+    print(f"Date                 : {today_text()}\nLifetime income      : {money(income)}")
+    print(f"Lifetime expenses    : {money(expenses)}\nCurrent balance      : {money(income - expenses)}")
+    print(f"This month's expense : {money(month_total)}")
+
+    month_totals = {}
+    for r in records:
+        if r.kind == "expense" and r.record_date.startswith(month):
+            month_totals[r.category] = month_totals.get(r.category, 0) + r.amount
+    if month_totals:
+        top_cat = max(month_totals, key=month_totals.get)
+        print(f"Top category         : {top_cat} ({money(month_totals[top_cat])})")
+    else:
+        print("Top category         : No expenses this month")
+
+    limit = load_budget()
+    if limit is not None:
+        print(f"Monthly limit        : {money(limit)}\nBudget utilization   : {month_total / limit * 100:.1f}%")
+
+
+def expense_tracker_menu():
+    run_menu(
+        "F1 - EXPENSE TRACKER",
+        ["Add income / pocket money", "Add expense", "View current balance", "View transaction history",
+         "Category-wise expenses", "Set monthly spending limit", "Check spending limit", "Financial summary"],
+        [add_income, add_expense, view_balance, view_transactions,
+         category_wise_expenses, set_monthly_limit, check_spending_limit, financial_summary]
+    )# --------------------------------------------------------------------
+# F1 - EXPENSE TRACKER
+# --------------------------------------------------------------------
+
+def add_income():
+    show_header("ADD INCOME / POCKET MONEY")
+    amount = ask_amount("Income amount (Rs.): ")
+    rec_date = ask_date("Date received (YYYY-MM-DD, Enter for today): ")
+    desc = ask_text("Description (Enter for Pocket Money): ", True, "Pocket Money")
+    records = load_records(TRANSACTIONS_FILE, Transaction)
+    rec = Transaction(next_id(records), "income", amount, "Income", rec_date, desc)
+    if save_records(TRANSACTIONS_FILE, [rec], append=True):
+        print(f"[OK] Income saved with ID {rec.record_id}.")
+
+
+def add_expense():
+    show_header("ADD EXPENSE")
+    amount = ask_amount("Expense amount (Rs.): ")
+    print("\nChoose a category:")
+    category = select_option(EXPENSE_CATEGORIES, "Category number: ")
+    rec_date = ask_date("Expense date (YYYY-MM-DD, Enter for today): ")
+    desc = ask_text("Description (optional): ", True, "-")
+    records = load_records(TRANSACTIONS_FILE, Transaction)
+    rec = Transaction(next_id(records), "expense", amount, category, rec_date, desc)
+    if save_records(TRANSACTIONS_FILE, [rec], append=True):
+        print(f"[OK] Expense saved under {category} with ID {rec.record_id}.")
+        check_spending_limit(False)
+
+
+def view_balance():
+    show_header("CURRENT BALANCE")
+    records = load_records(TRANSACTIONS_FILE, Transaction)
+    income, expenses = total_amount(records, "income"), total_amount(records, "expense")
+    balance = income - expenses
+    print(f"Total income    : {money(income)}\nTotal expenses  : {money(expenses)}\nCurrent balance : {money(balance)}")
+    if balance < 0:
+        print("[WARNING] Recorded expenses are greater than recorded income.")
+
+
+def view_transactions():
+    show_header("TRANSACTION HISTORY")
+    records = load_records(TRANSACTIONS_FILE, Transaction)
+    if not records:
+        print("No transactions found. Add income or an expense first.")
+        return
+    records.sort(key=lambda r: (r.record_date, r.record_id), reverse=True)
+    print("ID  TYPE       AMOUNT          CATEGORY             DATE        DESCRIPTION\n" + "-" * 86)
+    for r in records:
+        print(f"{r.record_id:<3} {r.kind.capitalize():<10} {money(r.amount):<15} {r.category:<20} {r.record_date:<11} {r.description[:24]}")
+    print("-" * 86 + f"\nTotal records: {len(records)}")
+
+
+def category_wise_expenses():
+    show_header("CATEGORY-WISE EXPENSES")
+    records = load_records(TRANSACTIONS_FILE, Transaction)
+    totals = {}
+    for r in records:
+        if r.kind == "expense":
+            totals[r.category] = totals.get(r.category, 0) + r.amount
+    if not totals:
+        print("No expenses recorded yet.")
+        return
+    grand_total = sum(totals.values())
+    print(f"{'Category':<22} {'Amount':>15} {'Share':>10}\n" + "-" * 50)
+    for cat in EXPENSE_CATEGORIES:
+        if cat in totals:
+            print(f"{cat:<22} {money(totals[cat]):>15} {totals[cat] / grand_total * 100:>9.1f}%")
+    print("-" * 50 + f"\n{'TOTAL':<22} {money(grand_total):>15} {'100.0%':>10}")
+
+
+def load_budget():
+    try:
+        with open(BUDGET_FILE, "r", encoding="utf-8") as f:
+            limit = float(f.read().strip())
+            return limit if limit > 0 else None
+    except FileNotFoundError:
+        return None
+    except (ValueError, OSError):
+        print("[WARNING] The budget file is invalid. Set the limit again.")
+        return None
+
+
+def set_monthly_limit():
+    show_header("SET MONTHLY SPENDING LIMIT")
+    limit = ask_amount("Enter monthly spending limit (Rs.): ")
+    try:
+        with open(BUDGET_FILE, "w", encoding="utf-8") as f:
+            f.write(f"{limit}\n")
+        print(f"[OK] Monthly spending limit saved: {money(limit)}")
+    except OSError:
+        print("[ERROR] Could not save the monthly limit.")
+
+
+def check_spending_limit(show_header_first=True):
+    if show_header_first:
+        show_header("SPENDING LIMIT STATUS")
+    limit = load_budget()
+    if limit is None:
+        print("No monthly limit has been set. Use option 6 to set one.")
+        return
+    month = today_text()[:7]
+    spent = total_amount(load_records(TRANSACTIONS_FILE, Transaction), "expense", month)
+    pct = spent / limit * 100
+    print(f"Month           : {month}\nMonthly limit   : {money(limit)}\nSpent this month: {money(spent)}")
+    print(f"Remaining       : {money(max(0, limit - spent))}\nBudget used     : {pct:.1f}%")
+    if pct >= 100:
+        print("[ALERT] Monthly spending limit reached or crossed!")
+    elif pct >= 75:
+        print("[WARNING] You are close to your monthly spending limit.")
+    else:
+        print("[OK] You are within your monthly spending limit.")
+
+
+def financial_summary():
+    show_header("FINANCIAL SUMMARY")
+    records = load_records(TRANSACTIONS_FILE, Transaction)
+    month = today_text()[:7]
+    income, expenses = total_amount(records, "income"), total_amount(records, "expense")
+    month_total = total_amount(records, "expense", month)
+    print(f"Date                 : {today_text()}\nLifetime income      : {money(income)}")
+    print(f"Lifetime expenses    : {money(expenses)}\nCurrent balance      : {money(income - expenses)}")
+    print(f"This month's expense : {money(month_total)}")
+
+    month_totals = {}
+    for r in records:
+        if r.kind == "expense" and r.record_date.startswith(month):
+            month_totals[r.category] = month_totals.get(r.category, 0) + r.amount
+    if month_totals:
+        top_cat = max(month_totals, key=month_totals.get)
+        print(f"Top category         : {top_cat} ({money(month_totals[top_cat])})")
+    else:
+        print("Top category         : No expenses this month")
+
+    limit = load_budget()
+    if limit is not None:
+        print(f"Monthly limit        : {money(limit)}\nBudget utilization   : {month_total / limit * 100:.1f}%")
+
+
+def expense_tracker_menu():
+    run_menu(
+        "F1 - EXPENSE TRACKER",
+        ["Add income / pocket money", "Add expense", "View current balance", "View transaction history",
+         "Category-wise expenses", "Set monthly spending limit", "Check spending limit", "Financial summary"],
+        [add_income, add_expense, view_balance, view_transactions,
+         category_wise_expenses, set_monthly_limit, check_spending_limit, financial_summary]
+    )
